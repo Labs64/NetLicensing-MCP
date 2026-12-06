@@ -54,7 +54,7 @@ async def netlicensing_list_tokens(
 
 @tool(title="Get token", annotations=_READONLY)
 async def netlicensing_get_token(token_number: str, include_raw: bool = False) -> str:
-    """Get details of a specific token.
+    """Return metadata for one token by its identifier.
 
     Args:
         token_number: Token identifier
@@ -88,10 +88,10 @@ async def netlicensing_create_shop_token(
         product_number: Only used when licensee_number is not given; ignored
             otherwise, since NetLicensing rejects both together
         license_template_number: Optional — pre-select a specific license template
-        success_url: Optional URL to redirect to after successful purchase
-        cancel_url: Optional URL to redirect to if customer cancels
-        success_url_title: Optional button/link label for success redirect
-        cancel_url_title: Optional button/link label for cancel redirect
+        success_url: Optional page to open after a successful purchase
+        cancel_url: Optional page to open if the customer cancels
+        success_url_title: Optional button/link label for the success page
+        cancel_url_title: Optional button/link label for the cancel page
         include_raw: When true, include the sanitized NetLicensing API response under 'raw' (the upstream reply, before this tool's normalization)
     """
     try:

@@ -243,8 +243,8 @@ async def netlicensing_obtain_bundle(
 
     NOT idempotent: every call issues a new set of licenses. To make a retry safe,
     the call is refused when the customer already holds licenses from this bundle's
-    templates; after an unclear response, list the customer's licenses before
-    calling again, and pass allow_duplicate=true only for a deliberate second set.
+    templates; after an unclear response, list the customer's licenses first,
+    then pass allow_duplicate=true only for a deliberate second set.
 
     Args:
         bundle_number: Bundle to obtain

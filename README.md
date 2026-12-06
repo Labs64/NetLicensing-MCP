@@ -273,7 +273,7 @@ To share one server with a whole team instead, see [Run it as a shared server](#
 | Tool | Title | Access | Description |
 |---|---|---|---|
 | [`netlicensing_list_tokens`](docs/TOOLS.md#netlicensing_list_tokens) | List tokens | R | List all active tokens in the account. |
-| [`netlicensing_get_token`](docs/TOOLS.md#netlicensing_get_token) | Get token | R | Get details of a specific token. |
+| [`netlicensing_get_token`](docs/TOOLS.md#netlicensing_get_token) | Get token | R | Return metadata for one token by its identifier. |
 | [`netlicensing_create_shop_token`](docs/TOOLS.md#netlicensing_create_shop_token) | Create shop token | W | Generate a NetLicensing Shop one-time checkout URL for a customer. |
 | [`netlicensing_create_api_token`](docs/TOOLS.md#netlicensing_create_api_token) | Create API token | W | Create a scoped API token. |
 | [`netlicensing_preview_delete_token`](docs/TOOLS.md#netlicensing_preview_delete_token) | Preview deletion of token | R | Preview what would be revoked when deleting a token. |

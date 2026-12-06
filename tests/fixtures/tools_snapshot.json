@@ -730,7 +730,7 @@
     {
       "name": "netlicensing_create_shop_token",
       "title": "Create shop token",
-      "description": "Generate a NetLicensing Shop one-time checkout URL for a customer.\n\nArgs:\n    licensee_number: Customer to generate the shop URL for (the product is\n        taken from the licensee)\n    product_number: Only used when licensee_number is not given; ignored\n        otherwise, since NetLicensing rejects both together\n    license_template_number: Optional — pre-select a specific license template\n    success_url: Optional URL to redirect to after successful purchase\n    cancel_url: Optional URL to redirect to if customer cancels\n    success_url_title: Optional button/link label for success redirect\n    cancel_url_title: Optional button/link label for cancel redirect\n    include_raw: When true, include the sanitized NetLicensing API response under 'raw' (the upstream reply, before this tool's normalization)",
+      "description": "Generate a NetLicensing Shop one-time checkout URL for a customer.\n\nArgs:\n    licensee_number: Customer to generate the shop URL for (the product is\n        taken from the licensee)\n    product_number: Only used when licensee_number is not given; ignored\n        otherwise, since NetLicensing rejects both together\n    license_template_number: Optional — pre-select a specific license template\n    success_url: Optional page to open after a successful purchase\n    cancel_url: Optional page to open if the customer cancels\n    success_url_title: Optional button/link label for the success page\n    cancel_url_title: Optional button/link label for the cancel page\n    include_raw: When true, include the sanitized NetLicensing API response under 'raw' (the upstream reply, before this tool's normalization)",
       "inputSchema": {
         "properties": {
           "licensee_number": {
@@ -1502,7 +1502,7 @@
     {
       "name": "netlicensing_get_token",
       "title": "Get token",
-      "description": "Get details of a specific token.\n\nArgs:\n    token_number: Token identifier\n    include_raw: When true, include the sanitized NetLicensing API response under 'raw' (the upstream reply, before this tool's normalization)",
+      "description": "Return metadata for one token by its identifier.\n\nArgs:\n    token_number: Token identifier\n    include_raw: When true, include the sanitized NetLicensing API response under 'raw' (the upstream reply, before this tool's normalization)",
       "inputSchema": {
         "properties": {
           "token_number": {
@@ -2237,7 +2237,7 @@
     {
       "name": "netlicensing_obtain_bundle",
       "title": "Obtain bundle",
-      "description": "Obtain a bundle for a customer — creates licenses from all license\ntemplates included in the bundle for the specified licensee.\n\nPricing: the created licenses carry the price of their license templates. In\ntesting, a bundle priced 5.00 EUR produced a license at its template price\n(1.00 EUR); the bundle price is what the Shop charges. Check the created\nlicenses' prices if they matter.\n\nNOT idempotent: every call issues a new set of licenses. To make a retry safe,\nthe call is refused when the customer already holds licenses from this bundle's\ntemplates; after an unclear response, list the customer's licenses before\ncalling again, and pass allow_duplicate=true only for a deliberate second set.\n\nArgs:\n    bundle_number: Bundle to obtain\n    licensee_number: Customer (licensee) who receives the licenses\n    allow_duplicate: Obtain even if the customer already has licenses from this bundle (default false)\n    include_raw: When true, include the sanitized NetLicensing API response under 'raw' (the upstream reply, before this tool's normalization)",
+      "description": "Obtain a bundle for a customer — creates licenses from all license\ntemplates included in the bundle for the specified licensee.\n\nPricing: the created licenses carry the price of their license templates. In\ntesting, a bundle priced 5.00 EUR produced a license at its template price\n(1.00 EUR); the bundle price is what the Shop charges. Check the created\nlicenses' prices if they matter.\n\nNOT idempotent: every call issues a new set of licenses. To make a retry safe,\nthe call is refused when the customer already holds licenses from this bundle's\ntemplates; after an unclear response, list the customer's licenses first,\nthen pass allow_duplicate=true only for a deliberate second set.\n\nArgs:\n    bundle_number: Bundle to obtain\n    licensee_number: Customer (licensee) who receives the licenses\n    allow_duplicate: Obtain even if the customer already has licenses from this bundle (default false)\n    include_raw: When true, include the sanitized NetLicensing API response under 'raw' (the upstream reply, before this tool's normalization)",
       "inputSchema": {
         "properties": {
           "bundle_number": {

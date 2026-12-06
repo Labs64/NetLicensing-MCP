@@ -270,8 +270,8 @@ licenses' prices if they matter.
 
 NOT idempotent: every call issues a new set of licenses. To make a retry safe,
 the call is refused when the customer already holds licenses from this bundle's
-templates; after an unclear response, list the customer's licenses before
-calling again, and pass allow_duplicate=true only for a deliberate second set.
+templates; after an unclear response, list the customer's licenses first,
+then pass allow_duplicate=true only for a deliberate second set.
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -807,7 +807,7 @@ Always requires a two-step confirmation:
 | Tool | Title | Access | Description |
 |---|---|---|---|
 | [`netlicensing_list_tokens`](#netlicensing_list_tokens) | List tokens | R | List all active tokens in the account. |
-| [`netlicensing_get_token`](#netlicensing_get_token) | Get token | R | Get details of a specific token. |
+| [`netlicensing_get_token`](#netlicensing_get_token) | Get token | R | Return metadata for one token by its identifier. |
 | [`netlicensing_create_shop_token`](#netlicensing_create_shop_token) | Create shop token | W | Generate a NetLicensing Shop one-time checkout URL for a customer. |
 | [`netlicensing_create_api_token`](#netlicensing_create_api_token) | Create API token | W | Create a scoped API token. |
 | [`netlicensing_preview_delete_token`](#netlicensing_preview_delete_token) | Preview deletion of token | R | Preview what would be revoked when deleting a token. |
@@ -831,7 +831,7 @@ List all active tokens in the account.
 
 **Get token** · R · `openWorldHint=true`, `readOnlyHint=true`
 
-Get details of a specific token.
+Return metadata for one token by its identifier.
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -849,10 +849,10 @@ Generate a NetLicensing Shop one-time checkout URL for a customer.
 | `licensee_number` | string | no | `""` | Customer to generate the shop URL for (the product is taken from the licensee) |
 | `product_number` | string | no | `""` | Only used when licensee_number is not given; ignored otherwise, since NetLicensing rejects both together |
 | `license_template_number` | string | no | `""` | Optional — pre-select a specific license template |
-| `success_url` | string | no | `""` | Optional URL to redirect to after successful purchase |
-| `cancel_url` | string | no | `""` | Optional URL to redirect to if customer cancels |
-| `success_url_title` | string | no | `""` | Optional button/link label for success redirect |
-| `cancel_url_title` | string | no | `""` | Optional button/link label for cancel redirect |
+| `success_url` | string | no | `""` | Optional page to open after a successful purchase |
+| `cancel_url` | string | no | `""` | Optional page to open if the customer cancels |
+| `success_url_title` | string | no | `""` | Optional button/link label for the success page |
+| `cancel_url_title` | string | no | `""` | Optional button/link label for the cancel page |
 | `include_raw` | boolean | no | `false` | When true, include the sanitized NetLicensing API response under 'raw' (the upstream reply, before this tool's normalization) |
 
 ### `netlicensing_create_api_token`
