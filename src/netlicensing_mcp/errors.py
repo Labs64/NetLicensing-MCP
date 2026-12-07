@@ -32,7 +32,7 @@ from collections.abc import Container
 from typing import Any
 
 from netlicensing_mcp import client
-from netlicensing_mcp.client import ClientValidationError, NetLicensingError
+from netlicensing_mcp.client import ClientValidationError, ConfigurationError, NetLicensingError
 from netlicensing_mcp.toolsets import TOOLSETS, toolset_of
 
 _KNOWN_TOOLS = frozenset(name for names in TOOLSETS.values() for name in names)
@@ -249,6 +249,12 @@ def error_hint(
         return _result(
             f"No API key reached this server: set {_KEY_SETTINGS}. "
             "For the sandbox only, set NETLICENSING_ALLOW_DEMO=true.",
+            [],
+        )
+    if isinstance(exc, ConfigurationError):
+        return _result(
+            "This server is configured wrongly, so no request was sent: fix "
+            "NETLICENSING_BASE_URL and restart the server.",
             [],
         )
     if isinstance(exc, ClientValidationError):

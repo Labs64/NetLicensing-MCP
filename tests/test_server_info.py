@@ -14,7 +14,7 @@ import contextvars
 import json
 import logging
 import sys
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock, patch
 
 import httpx
 import pytest
@@ -66,13 +66,6 @@ def _assert_no_key(text: str, *keys: str) -> None:
     for key in keys:
         for part in _fragments(key):
             assert part not in text, f"key fragment {part!r} leaked"
-
-
-@pytest.fixture
-def fake_http():
-    fake = AsyncMock()
-    with patch("netlicensing_mcp.client._get_client", return_value=fake):
-        yield fake
 
 
 @pytest.fixture

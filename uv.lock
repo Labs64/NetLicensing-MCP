@@ -776,11 +776,25 @@ wheels = [
 ]
 
 [[package]]
+name = "netlicensing-client"
+version = "1.1.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "httpx" },
+    { name = "pydantic" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/70/3a/91fdf63bd33e485b82d6d797cc798621f0bbf68dec4ad79aded0fbd4593e/netlicensing_client-1.1.1.tar.gz", hash = "sha256:0231be136afaeafdc8a239ab98591c1e4723fc1d1318b202e29ed378b1866d8e", size = 141050, upload-time = "2026-12-07T08:19:32.366Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/49/c8/0b6ee7d2c22a50a2c93080fec818dd3a14119102b2fced8377eb7795d12d/netlicensing_client-1.1.1-py3-none-any.whl", hash = "sha256:bdbae0bfb4c3f703cd4b49fdc4752a54a57db60f5f80e7f03dc34395c8951ff8", size = 73864, upload-time = "2026-12-07T08:19:31.068Z" },
+]
+
+[[package]]
 name = "netlicensing-mcp"
 source = { editable = "." }
 dependencies = [
     { name = "httpx" },
     { name = "mcp", extra = ["cli"] },
+    { name = "netlicensing-client" },
     { name = "python-dotenv" },
 ]
 
@@ -799,6 +813,7 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.27.0" },
     { name = "mcp", extras = ["cli"], specifier = ">=1.21.1,<2.0.0" },
     { name = "mypy", marker = "extra == 'dev'" },
+    { name = "netlicensing-client", specifier = ">=1.1.1,<2.0.0" },
     { name = "pip-audit", marker = "extra == 'dev'" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0.0" },
     { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=0.23.0" },

@@ -46,6 +46,7 @@ classifiers = [
 dependencies = [
     "mcp[cli]>=1.21.1,<2.0.0",
     "httpx>=0.27.0",
+    "netlicensing-client>=1.1.1,<2.0.0",
     "python-dotenv>=1.0.0",
 ]
 

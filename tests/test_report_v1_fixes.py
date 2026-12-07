@@ -135,14 +135,13 @@ async def test_m2_update_bundle_sends_plural_template_numbers():
 
 
 @pytest.fixture
-def fake_http():
-    fake = AsyncMock()
-    with patch("netlicensing_mcp.client._get_client", return_value=fake):
-        tok = client.api_key_ctx.set("k")
-        try:
-            yield fake
-        finally:
-            client.api_key_ctx.reset(tok)
+def fake_http(fake_http):
+    """The wire-level fake with an API key set."""
+    tok = client.api_key_ctx.set("k")
+    try:
+        yield fake_http
+    finally:
+        client.api_key_ctx.reset(tok)
 
 
 async def test_m3_204_is_success_not_502(fake_http):

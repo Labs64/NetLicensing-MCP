@@ -165,7 +165,7 @@ def test_m3_sanitize_cuts_stack_and_class_names():
     assert len(sanitize_detail("x" * 1000)) <= 300
 
 
-def test_m3_raise_on_error_hides_java_internals():
+async def test_m3_raise_on_error_hides_java_internals(fake_http):
     body = {
         "infos": {
             "info": [
@@ -177,7 +177,8 @@ def test_m3_raise_on_error_hides_java_internals():
         }
     }
     with pytest.raises(NetLicensingError) as exc:
-        client._raise_on_error(httpx.Response(500, json=body))
+        fake_http.get.return_value = httpx.Response(500, json=body)
+        await client.nl_get("/product")
     assert "java.lang" not in exc.value.detail and "\tat" not in exc.value.detail
 
 
@@ -292,9 +293,12 @@ def test_m5_info_warnings_deduped_in_list_envelope():
 # ── M6: hints ───────────────────────────────────────────────────────────────
 
 
-def test_m6_gateway_html_403_is_not_a_role_problem():
+async def test_m6_gateway_html_403_is_not_a_role_problem(fake_http):
     with pytest.raises(NetLicensingError) as exc:
-        client._raise_on_error(httpx.Response(403, text="<html><body>403 Forbidden</body></html>"))
+        fake_http.get.return_value = httpx.Response(
+            403, text="<html><body>403 Forbidden</body></html>"
+        )
+        await client.nl_get("/product")
     assert "<html>" not in exc.value.detail
     hint = error_hint(exc.value, "netlicensing_get_product")["hint"]
     assert "role" not in hint.lower().replace("not an api key role problem", "")
@@ -371,47 +375,41 @@ def test_m10_active_filter_applied_client_side():
     assert len(kept["items"]["item"]) == 2 and kept["items"]["totalitems"] == "2"
 
 
-async def test_m10_list_modules_filters_active():
+async def test_m10_list_modules_filters_active(fake_http):
     body = _resp(_item("ProductModule", number="A", active="false"))
-    with patch(
-        "netlicensing_mcp.client._send", AsyncMock(return_value=httpx.Response(200, json=body))
-    ):
-        on = json.loads(await netlicensing_list_product_modules("P", filter="active=true"))
-        off = json.loads(await netlicensing_list_product_modules("P", filter="active=false"))
+    fake_http.get.return_value = httpx.Response(200, json=body)
+    on = json.loads(await netlicensing_list_product_modules("P", filter="active=true"))
+    off = json.loads(await netlicensing_list_product_modules("P", filter="active=false"))
     assert on["count"] == 0 and off["count"] == 1
 
 
-async def test_m10_transactions_status_filter():
+async def test_m10_transactions_status_filter(fake_http):
     body = _resp(_item("Transaction", number="T", status="CLOSED"), totalitems="388")
-    with patch(
-        "netlicensing_mcp.client._send", AsyncMock(return_value=httpx.Response(200, json=body))
-    ):
-        r = json.loads(await netlicensing_list_transactions(filter="status=PENDING"))
+    fake_http.get.return_value = httpx.Response(200, json=body)
+    r = json.loads(await netlicensing_list_transactions(filter="status=PENDING"))
     assert r["count"] == 0
 
 
 # ── M11: size and shape ─────────────────────────────────────────────────────
 
 
-async def test_m11_default_page_size_and_overrides():
-    resp = httpx.Response(200, json=_resp())
-    with patch("netlicensing_mcp.client._send", AsyncMock(return_value=resp)) as send:
-        await netlicensing_list_transactions()
-        assert send.call_args.kwargs["params"]["filter"] == "items=25;page=0"
-        await netlicensing_list_transactions(filter="status=CLOSED", page=2, page_size=10)
-        assert send.call_args.kwargs["params"]["filter"] == "status=CLOSED;items=10;page=2"
-        await netlicensing_list_transactions(filter="page=1;items=2")
-        assert send.call_args.kwargs["params"]["filter"] == "page=1;items=2"
-        bad = json.loads(await netlicensing_list_transactions(page_size=500))
-        assert bad["error"] is True
+async def test_m11_default_page_size_and_overrides(fake_http):
+    fake_http.get.return_value = httpx.Response(200, json=_resp())
+    send = fake_http.get
+    await netlicensing_list_transactions()
+    assert send.call_args.kwargs["params"]["filter"] == "items=25;page=0"
+    await netlicensing_list_transactions(filter="status=CLOSED", page=2, page_size=10)
+    assert send.call_args.kwargs["params"]["filter"] == "status=CLOSED;items=10;page=2"
+    await netlicensing_list_transactions(filter="page=1;items=2")
+    assert send.call_args.kwargs["params"]["filter"] == "page=1;items=2"
+    bad = json.loads(await netlicensing_list_transactions(page_size=500))
+    assert bad["error"] is True
 
 
-async def test_m11_compact_keeps_few_fields():
+async def test_m11_compact_keeps_few_fields(fake_http):
     body = _resp(_item("Transaction", number="T", name="n", status="CLOSED", source="SHOP"))
-    with patch(
-        "netlicensing_mcp.client._send", AsyncMock(return_value=httpx.Response(200, json=body))
-    ):
-        r = json.loads(await netlicensing_list_transactions(compact=True))
+    fake_http.get.return_value = httpx.Response(200, json=body)
+    r = json.loads(await netlicensing_list_transactions(compact=True))
     assert set(r["items"][0]) == {"type", "number", "name", "status"}
 
 

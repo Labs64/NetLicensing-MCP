@@ -27,6 +27,11 @@
 from __future__ import annotations
 
 import os
+from unittest.mock import AsyncMock, patch
+from urllib.parse import parse_qsl
+
+import httpx
+import pytest
 
 # Emptied ("not set" to the tool filter).
 _FILTER_VARS = ("MCP_TOOLSETS", "MCP_READ_ONLY")
@@ -64,3 +69,27 @@ def pytest_unconfigure(config: object) -> None:
             os.environ.pop(name, None)
         else:
             os.environ[name] = value
+
+
+@pytest.fixture
+def fake_http():
+    """Fake NetLicensing at the wire: set ``fake_http.get/post/put/delete``.
+
+    Each mock is awaited with the URL (without query), ``headers`` (the
+    ``Authorization`` header only) and ``params`` or ``data``, and returns an
+    ``httpx.Response`` or raises. The request is built by the real client.
+    """
+    fake = AsyncMock()
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        kwargs: dict = {"headers": {"Authorization": request.headers.get("Authorization", "")}}
+        if request.method in ("POST", "PUT"):
+            kwargs["data"] = dict(parse_qsl(request.content.decode()))
+        else:
+            kwargs["params"] = dict(request.url.params)
+        mock = getattr(fake, request.method.lower())
+        return await mock(str(request.url.copy_with(query=None)), **kwargs)
+
+    pool = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    with patch("netlicensing_mcp.client._get_client", return_value=pool):
+        yield fake
