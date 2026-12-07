@@ -91,7 +91,7 @@ async def netlicensing_create_transaction(
 
     Args:
         status: CANCELLED | CLOSED | PENDING
-        source: Transaction source — SHOP or AUTO (default SHOP)
+        source: Transaction source (default SHOP): SHOP | AUTO_LICENSE_CREATE | AUTO_LICENSE_UPDATE | AUTO_LICENSE_DELETE | AUTO_LICENSEE_CREATE | AUTO_LICENSEE_DELETE | AUTO_LICENSEE_VALIDATE | AUTO_LICENSETEMPLATE_DELETE | AUTO_PRODUCTMODULE_DELETE | AUTO_PRODUCT_DELETE | AUTO_LICENSES_TRANSFER | SUBSCRIPTION_UPDATE | RECURRING_PAYMENT | CANCEL_RECURRING_PAYMENT | OBTAIN_BUNDLE
         licensee_number: Optional — associated licensee
         number: Optional custom transaction number (auto-generated if empty)
         name: Optional human-readable transaction name

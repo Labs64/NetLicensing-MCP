@@ -110,7 +110,7 @@ async def create_license(
     if quantity:
         data["quantity"] = quantity
     if parent_feature:
-        data["parentfeature"] = parent_feature
+        data["parentFeature"] = parent_feature
     if hidden is not None:
         data["hidden"] = str(hidden).lower()
     return await nl_post("/license", data)
@@ -199,7 +199,7 @@ async def update_license(
     if used_quantity is not None:
         data["usedQuantity"] = used_quantity
     if parent_feature is not None:
-        data["parentfeature"] = parent_feature
+        data["parentFeature"] = parent_feature
     if hidden is not None:
         data["hidden"] = str(hidden).lower()
     if "price" in data and "currency" not in data:

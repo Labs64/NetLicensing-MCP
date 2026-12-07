@@ -253,7 +253,7 @@ Always requires a two-step confirmation:
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `bundle_number` | string | yes | — | Bundle to delete |
-| `force_cascade` | boolean | no | `false` | Force deletion even if dependencies exist |
+| `force_cascade` | boolean | no | `false` | Accepted for compatibility; NetLicensing ignores it for bundles, which are deleted with or without it |
 | `confirm_token` | string | no | `""` | Confirmation token from a previous preview call (not proof of human approval: show the preview to the user and wait for their go-ahead) |
 
 ### `netlicensing_obtain_bundle`
@@ -939,7 +939,7 @@ Create a new transaction.
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `status` | string | yes | — | CANCELLED \| CLOSED \| PENDING |
-| `source` | string | no | `"SHOP"` | Transaction source — SHOP or AUTO (default SHOP) |
+| `source` | string | no | `"SHOP"` | Transaction source (default SHOP): SHOP \| AUTO_LICENSE_CREATE \| AUTO_LICENSE_UPDATE \| AUTO_LICENSE_DELETE \| AUTO_LICENSEE_CREATE \| AUTO_LICENSEE_DELETE \| AUTO_LICENSEE_VALIDATE \| AUTO_LICENSETEMPLATE_DELETE \| AUTO_PRODUCTMODULE_DELETE \| AUTO_PRODUCT_DELETE \| AUTO_LICENSES_TRANSFER \| SUBSCRIPTION_UPDATE \| RECURRING_PAYMENT \| CANCEL_RECURRING_PAYMENT \| OBTAIN_BUNDLE |
 | `licensee_number` | string | no | `""` | Optional — associated licensee |
 | `number` | string | no | `""` | Optional custom transaction number (auto-generated if empty) |
 | `name` | string | no | `""` | Optional human-readable transaction name |

@@ -96,7 +96,7 @@ online license and entitlements management system for software vendors.
   Supports `markedForTransfer` for license migration workflows.
 - A **License** is a concrete entitlement assignment for a licensee from a template.
   Type-specific fields: `startDate`/`timeVolume`/`timeVolumePeriod` (TIMEVOLUME),
-  `quantity`/`usedQuantity` (PayPerUse), `parentfeature` (Rental).
+  `quantity`/`usedQuantity` (PayPerUse), `parentFeature` (Rental).
 - A **Bundle** groups one or more license templates for convenient one-step
   provisioning via `obtain`. Price and currency can be set on the bundle.
 - A **Transaction** records a purchase event (status: PENDING → CLOSED / CANCELLED).
