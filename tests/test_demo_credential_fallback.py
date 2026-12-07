@@ -2,7 +2,7 @@
 Tests for P0.1 — Eliminate silent demo-credential fallback.
 
 Acceptance criteria:
-  - No key + no ALLOW_DEMO → NetLicensingError(503) raised by _headers().
+  - No key + no ALLOW_DEMO → NetLicensingError(503) raised by _config().
   - No key + ALLOW_DEMO=true → demo:demo used, loud warning emitted.
   - is_demo_mode() reflects the current context and env var state.
   - _json() injects {"demo_mode": True} when demo mode is active.
@@ -13,17 +13,17 @@ Acceptance criteria:
 
 from __future__ import annotations
 
-import base64
 import logging
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from netlicensing._core import build_auth
 
 import netlicensing_mcp.client as nl_client
 from netlicensing_mcp.client import (
     NetLicensingError,
     _allow_demo,
-    _headers,
+    _config,
     is_demo_mode,
 )
 
@@ -31,10 +31,9 @@ from netlicensing_mcp.client import (
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 
-def _decode_auth(headers: dict) -> str:
-    """Decode the Basic auth credentials string from an Authorization header."""
-    encoded = headers["Authorization"].split(" ", 1)[1]
-    return base64.b64decode(encoded).decode()
+def _auth(cfg) -> str:
+    """The ``user:password`` pair the client library sends for *cfg*."""
+    return ":".join(build_auth(cfg) or ())
 
 
 # ── _allow_demo() ─────────────────────────────────────────────────────────────
@@ -99,16 +98,16 @@ class TestIsDemoMode:
             nl_client.api_key_ctx.reset(token)
 
 
-# ── _headers() ────────────────────────────────────────────────────────────────
+# ── _config() ────────────────────────────────────────────────────────────────
 
 
-class TestHeaders:
+class TestCredentials:
     def test_uses_api_key_when_set(self, monkeypatch):
         monkeypatch.delenv("NETLICENSING_ALLOW_DEMO", raising=False)
         token = nl_client.api_key_ctx.set("MY-API-KEY")
         try:
-            h = _headers()
-            assert _decode_auth(h) == "apiKey:MY-API-KEY"
+            cfg = _config()
+            assert _auth(cfg) == "apiKey:MY-API-KEY"
         finally:
             nl_client.api_key_ctx.reset(token)
 
@@ -117,7 +116,7 @@ class TestHeaders:
         token = nl_client.api_key_ctx.set("")
         try:
             with pytest.raises(NetLicensingError) as exc_info:
-                _headers()
+                _config()
             assert exc_info.value.status_code == 503
             assert "NETLICENSING_API_KEY" in exc_info.value.detail
             assert "NETLICENSING_ALLOW_DEMO" in exc_info.value.detail
@@ -128,8 +127,8 @@ class TestHeaders:
         monkeypatch.setenv("NETLICENSING_ALLOW_DEMO", "true")
         token = nl_client.api_key_ctx.set("")
         try:
-            h = _headers()
-            assert _decode_auth(h) == "demo:demo"
+            cfg = _config()
+            assert _auth(cfg) == "demo:demo"
         finally:
             nl_client.api_key_ctx.reset(token)
 
@@ -141,7 +140,7 @@ class TestHeaders:
         token = nl_client.api_key_ctx.set("")
         try:
             with caplog.at_level(logging.WARNING, logger="netlicensing_mcp.client"):
-                _headers()
+                _config()
             assert any("DEMO MODE" in m for m in caplog.messages)
         finally:
             nl_client.api_key_ctx.reset(token)
@@ -153,9 +152,9 @@ class TestHeaders:
         token = nl_client.api_key_ctx.set("")
         try:
             with caplog.at_level(logging.WARNING, logger="netlicensing_mcp.client"):
-                _headers()  # first — emits warning
+                _config()  # first — emits warning
                 count_after_first = sum(1 for m in caplog.messages if "DEMO MODE" in m)
-                _headers()  # second — throttled
+                _config()  # second — throttled
                 count_after_second = sum(1 for m in caplog.messages if "DEMO MODE" in m)
             assert count_after_first == 1
             assert count_after_second == 1  # no additional warning
@@ -168,9 +167,9 @@ class TestHeaders:
         token = nl_client.api_key_ctx.set("")
         try:
             with pytest.raises(NetLicensingError):
-                h = _headers()
-                # If somehow _headers() didn't raise, ensure demo:demo is absent.
-                assert "demo:demo" not in _decode_auth(h)
+                cfg = _config()
+                # If somehow _config() didn't raise, ensure demo:demo is absent.
+                assert _auth(cfg) != "demo:demo"
         finally:
             nl_client.api_key_ctx.reset(token)
 

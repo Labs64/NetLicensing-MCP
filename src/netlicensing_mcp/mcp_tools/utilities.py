@@ -21,7 +21,7 @@ from netlicensing_mcp.app import (
     active_transport,
     tool,
 )
-from netlicensing_mcp.client import NetLicensingError, is_demo_mode
+from netlicensing_mcp.client import ConfigurationError, NetLicensingError, is_demo_mode
 from netlicensing_mcp.errors import error_hint
 from netlicensing_mcp.tools import products, utilities
 
@@ -200,6 +200,8 @@ def _unreachable(exc: NetLicensingError, detail: str) -> _Probe:
 
 def _from_api_error(exc: NetLicensingError, host: str, source: str) -> _Probe:
     status = exc.status_code
+    if isinstance(exc, ConfigurationError):
+        return _unreachable(exc, exc.detail)
     if status in (502, 504) and isinstance(exc.__cause__, httpx.HTTPError):
         what = "timed out" if status == 504 else "could not be reached"
         return _unreachable(exc, f"The NetLicensing API at {host} {what}.")

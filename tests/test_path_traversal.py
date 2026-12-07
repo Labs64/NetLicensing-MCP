@@ -10,7 +10,6 @@ request is built.
 
 from __future__ import annotations
 
-from unittest.mock import AsyncMock, patch
 
 import pytest
 
@@ -146,15 +145,13 @@ def test_non_rooted_path_rejected():
 
 
 @pytest.fixture
-def mock_http_client():
-    """Patch the shared AsyncClient so we can assert whether a request was sent."""
-    fake = AsyncMock()
-    with patch("netlicensing_mcp.client._get_client", return_value=fake):
-        token = client.api_key_ctx.set("dummy-key")
-        try:
-            yield fake
-        finally:
-            client.api_key_ctx.reset(token)
+def mock_http_client(fake_http):
+    """The wire-level fake, with a key set, to assert whether a request was sent."""
+    token = client.api_key_ctx.set("dummy-key")
+    try:
+        yield fake_http
+    finally:
+        client.api_key_ctx.reset(token)
 
 
 @pytest.mark.parametrize("helper", ["nl_get", "nl_post", "nl_put", "nl_delete"])

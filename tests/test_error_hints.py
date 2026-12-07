@@ -21,7 +21,6 @@ from __future__ import annotations
 import ast
 import json
 from pathlib import Path
-from unittest.mock import AsyncMock, patch
 
 import httpx
 import pytest
@@ -487,14 +486,13 @@ def test_no_api_key_in_any_hint(tool, monkeypatch):
 
 
 @pytest.fixture
-def fake_http():
-    fake = AsyncMock()
-    with patch("netlicensing_mcp.client._get_client", return_value=fake):
-        tok = client.api_key_ctx.set(KEY)
-        try:
-            yield fake
-        finally:
-            client.api_key_ctx.reset(tok)
+def fake_http(fake_http):
+    """The wire-level fake with an API key set."""
+    tok = client.api_key_ctx.set(KEY)
+    try:
+        yield fake_http
+    finally:
+        client.api_key_ctx.reset(tok)
 
 
 async def test_tool_blob_keeps_old_keys_and_adds_hint(fake_http):
@@ -567,24 +565,26 @@ def test_error_without_tool_name_still_works():
 # ── Client keeps the upstream info ids and Retry-After ──────────────────────
 
 
-def test_raise_on_error_keeps_info_ids_and_retry_after():
+async def test_raise_on_error_keeps_info_ids_and_retry_after(fake_http):
     r = httpx.Response(
         429,
         json={"infos": {"info": [{"id": "A", "value": "x"}, {"id": "B", "value": "y"}]}},
         headers={"Retry-After": "7"},
     )
     with pytest.raises(client.NetLicensingError) as e:
-        client._raise_on_error(r)
+        fake_http.get.return_value = r
+        await client.nl_get("/product")
     assert e.value.detail == "x; y"
     assert e.value.info_ids == ("A", "B")
     assert e.value.retry_after == 7
 
 
-@pytest.mark.parametrize("value", ["soon", "-3", "Wed, 21 Oct 2026 07:28:00 GMT"])
-def test_retry_after_that_is_not_seconds_is_ignored(value):
+@pytest.mark.parametrize("value", ["soon", "-3", "inf", "1e999"])
+async def test_retry_after_that_is_not_seconds_is_ignored(value, fake_http):
     r = httpx.Response(429, text="busy", headers={"Retry-After": value})
     with pytest.raises(client.NetLicensingError) as e:
-        client._raise_on_error(r)
+        fake_http.get.return_value = r
+        await client.nl_get("/product")
     assert e.value.retry_after is None
     assert e.value.info_ids == ()
 

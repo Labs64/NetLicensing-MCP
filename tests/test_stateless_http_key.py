@@ -66,18 +66,13 @@ def test_log_path_masks_token_identifier():
     assert _log_path("/product/P1") == "/product/P1"
 
 
-async def test_debug_log_does_not_contain_token_number(caplog):
+async def test_debug_log_does_not_contain_token_number(caplog, fake_http):
     import logging
-    from unittest.mock import AsyncMock
 
-    fake = AsyncMock()
-    fake.get.return_value = httpx.Response(200, json={})
+    fake_http.get.return_value = httpx.Response(200, json={})
     tok = api_key_ctx.set("k")
     try:
-        with (
-            patch("netlicensing_mcp.client._get_client", return_value=fake),
-            caplog.at_level(logging.DEBUG, logger="netlicensing_mcp.client"),
-        ):
+        with caplog.at_level(logging.DEBUG, logger="netlicensing_mcp.client"):
             await nl_get("/token/SUPER-SECRET-KEY")
     finally:
         api_key_ctx.reset(tok)

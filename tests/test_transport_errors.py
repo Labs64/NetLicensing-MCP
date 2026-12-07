@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from unittest.mock import AsyncMock, patch
 
 import httpx
 import pytest
@@ -12,14 +11,13 @@ import netlicensing_mcp.client as client
 
 
 @pytest.fixture
-def fake_http():
-    fake = AsyncMock()
-    with patch("netlicensing_mcp.client._get_client", return_value=fake):
-        tok = client.api_key_ctx.set("k")
-        try:
-            yield fake
-        finally:
-            client.api_key_ctx.reset(tok)
+def fake_http(fake_http):
+    """The wire-level fake with an API key set."""
+    tok = client.api_key_ctx.set("k")
+    try:
+        yield fake_http
+    finally:
+        client.api_key_ctx.reset(tok)
 
 
 async def _call(helper: str):

@@ -1,14 +1,15 @@
 """
-NetLicensing REST API async client.
+NetLicensing REST API access on top of ``netlicensing-client``.
 
-Uses a shared ``httpx.AsyncClient`` for connection reuse.
-All public helpers raise ``NetLicensingError`` on non-2xx responses,
-wrapping the upstream JSON error body when available.
+The library sends the requests (auth, headers, response checks); this module
+adds the server's own rules: credential resolution, path validation, safe error
+text and client-side list filtering. All requests go through one shared
+``httpx.AsyncClient`` for connection reuse, and are attempted once.
+All public helpers raise ``NetLicensingError`` on failure.
 """
 
 from __future__ import annotations
 
-import base64
 import contextvars
 import logging
 import os
@@ -18,6 +19,7 @@ import re
 from urllib.parse import quote, unquote, urlsplit
 
 import httpx
+import netlicensing as nlc
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -70,7 +72,7 @@ def is_demo_mode() -> bool:
     Demo mode is active only when no API key is present in the context AND
     ``NETLICENSING_ALLOW_DEMO=true`` has been explicitly set.
     """
-    return not api_key_ctx.get() and _allow_demo()
+    return not api_key_ctx.get().strip() and _allow_demo()
 
 
 # ── Error wrapper ────────────────────────────────────────────────────────────
@@ -122,10 +124,11 @@ class ClientValidationError(NetLicensingError):
         super().__init__(400, detail)
 
 
-def _retry_after_seconds(response: httpx.Response) -> int | None:
-    """``Retry-After`` as whole seconds, or ``None`` (absent or an HTTP date)."""
-    value = response.headers.get("Retry-After", "").strip()
-    return int(value) if value.isascii() and value.isdigit() else None
+class ConfigurationError(NetLicensingError):
+    """The server is set up wrongly (e.g. ``NETLICENSING_BASE_URL``); nothing was sent."""
+
+    def __init__(self, detail: str) -> None:
+        super().__init__(503, detail)
 
 
 #: A fully qualified Java class name (``com.labs64.domain.vo.TransactionStatus``).
@@ -137,7 +140,7 @@ def sanitize_detail(text: str) -> str:
 
     Cuts a Java stack trace at its first newline or ``\tat `` frame, replaces fully
     qualified class names with ``<internal>`` and caps the length. The full text
-    only goes to the log (``_raise_on_error``).
+    only goes to the log (``_to_error``).
     """
     cut = text
     for marker in ("\n", "\r", "\tat "):
@@ -148,38 +151,43 @@ def sanitize_detail(text: str) -> str:
     return cut
 
 
-def _raise_on_error(response: httpx.Response) -> None:
-    """Raise *NetLicensingError* with the API error body if available."""
-    if response.is_success:
-        return
-    info_ids: tuple[str, ...] = ()
-    non_json = False
-    try:
-        body = response.json()
-        infos = body.get("infos", {}).get("info", [])
-        # Core often repeats the same info several times.
-        values = list(dict.fromkeys(i.get("value", "") for i in infos if isinstance(i, dict)))
-        detail = "; ".join(v for v in values if v) or response.text
-        info_ids = tuple(
-            dict.fromkeys(str(i["id"]) for i in infos if isinstance(i, dict) and i.get("id"))
+def _to_error(exc: nlc.NetLicensingError) -> NetLicensingError:
+    """Turn a library exception into the server's error, with safe text only."""
+    if isinstance(exc, nlc.NetLicensingTimeoutError):
+        return NetLicensingError(504, "NetLicensing API request timed out")
+    if isinstance(exc, nlc.NetLicensingNetworkError):
+        return NetLicensingError(502, "Could not reach the NetLicensing API")
+    if isinstance(exc, nlc.NetLicensingResponseError):
+        return NetLicensingError(502, "NetLicensing API returned a non-JSON response")
+    if not isinstance(exc, nlc.NetLicensingHTTPError):
+        # Paths are validated before they reach the library, so what is left is the base URL.
+        return ConfigurationError(
+            "The request URL is invalid: check NETLICENSING_BASE_URL (nothing was sent)."
         )
-    except Exception:
-        non_json = True
-        detail = (
-            f"The request was answered with HTTP {response.status_code} by a gateway or proxy "
+    status = exc.status_code or 502
+    non_json = not exc.is_netlicensing_response
+    if status >= 500 or non_json:
+        logger.warning("NetLicensing error %s: %s", status, str(exc.payload)[:2000])
+    if non_json:
+        safe = (
+            f"The request was answered with HTTP {status} by a gateway or proxy "
             "(not a NetLicensing JSON response); the page is not shown. If the input contains "
             "special characters, the request may have been blocked."
         )
-    if response.status_code >= 500 or non_json:
-        logger.warning("NetLicensing error %s: %s", response.status_code, response.text[:2000])
-    safe = detail if non_json else sanitize_detail(detail)
-    if response.status_code >= 500 and "<internal>" in safe:
+    else:
+        # Core often repeats the same info several times.
+        values = dict.fromkeys(i.get("value") or "" for i in exc.infos)
+        detail = "; ".join(v for v in values if v)
+        safe = sanitize_detail(
+            detail or f"NetLicensing returned HTTP {status} without a description."
+        )
+    if status >= 500 and "<internal>" in safe:
         safe = "NetLicensing reported an internal error (details omitted)."
-    raise NetLicensingError(
-        response.status_code,
+    return NetLicensingError(
+        status,
         safe,
-        info_ids=info_ids,
-        retry_after=_retry_after_seconds(response),
+        info_ids=tuple(dict.fromkeys(str(i["id"]) for i in exc.infos if i.get("id"))),
+        retry_after=None if exc.retry_after is None else int(exc.retry_after),
         non_json=non_json,
     )
 
@@ -257,21 +265,27 @@ def _log_path(path: str) -> str:
     return "/".join(parts)
 
 
-# ── Auth header ──────────────────────────────────────────────────────────────
+# ── Credentials ──────────────────────────────────────────────────────────────
 
 
-def _headers(extra: dict[str, str] | None = None) -> dict[str, str]:
+def _config() -> nlc.NetLicensingConfig:
+    """Library configuration for the current request.
+
+    Built directly, so the library reads no environment variables: the only
+    credentials are the ones resolved here.
+    """
     global _last_demo_warning_time  # noqa: PLW0603
-    api_key = api_key_ctx.get()
+    api_key = api_key_ctx.get().strip()
+    credentials: dict[str, str] = {}
     if api_key:
-        auth_str = f"apiKey:{api_key}"
+        credentials["api_key"] = api_key
     elif _allow_demo():
         # Demo mode is explicitly opted-in — emit a loud, throttled warning.
         now = time.monotonic()
         if now - _last_demo_warning_time >= 60:
             logger.warning("⚠️  %s", DEMO_MODE_WARNING)
             _last_demo_warning_time = now
-        auth_str = "demo:demo"
+        credentials = {"username": "demo", "password": "demo"}
     else:
         raise NetLicensingError(
             503,
@@ -279,14 +293,8 @@ def _headers(extra: dict[str, str] | None = None) -> dict[str, str]:
             "Set NETLICENSING_API_KEY or supply X-NetLicensing-API-Key. "
             "For sandbox/demo access, set NETLICENSING_ALLOW_DEMO=true.",
         )
-    token = base64.b64encode(auth_str.encode()).decode()
-    h: dict[str, str] = {
-        "Authorization": f"Basic {token}",
-        "Accept": "application/json",
-    }
-    if extra:
-        h.update(extra)
-    return h
+    # retries=0: no hidden repeats or Retry-After sleeps inside a tool call.
+    return nlc.NetLicensingConfig(base_url=BASE_URL, retries=0, **credentials)  # type: ignore[arg-type]
 
 
 # ── Shared HTTP client ──────────────────────────────────────────────────────
@@ -313,34 +321,32 @@ async def close_client() -> None:
         _client = None
 
 
-async def _send(method: str, url: str, **kwargs: Any) -> httpx.Response:
-    """Send a request, converting transport failures to ``NetLicensingError``.
+async def _send(
+    method: str,
+    path: str,
+    *,
+    params: dict[str, str] | None = None,
+    data: dict[str, str] | None = None,
+) -> nlc.RawResponse:
+    """Send one request through the library on the shared connection pool.
 
-    The error text is fixed so it never carries the request URL.
+    *path* must already be validated and encoded (``_validated_path``).
     """
+    library = nlc.AsyncNetLicensingClient(config=_config(), http_client=_get_client())
     try:
-        return await getattr(_get_client(), method)(url, **kwargs)
-    except httpx.TimeoutException as exc:
-        raise NetLicensingError(504, "NetLicensing API request timed out") from exc
-    except httpx.HTTPError as exc:
-        raise NetLicensingError(502, "Could not reach the NetLicensing API") from exc
+        return await library.request(method, path, params=params, data=data)
+    except nlc.NetLicensingError as exc:
+        # Chain the transport error itself: server_info reads it to report "unreachable".
+        raise _to_error(exc) from exc.__cause__
 
 
-def _json_body(response: httpx.Response) -> dict[str, Any]:
-    """Parse a 2xx body as a JSON object, or raise ``NetLicensingError(502)``.
-
-    An empty body (``204 No Content``, e.g. ``POST /licensee/{n}/transfer``)
-    is a success with nothing to return, so it yields ``{}``.
-    """
-    if response.status_code == 204 or not response.content.strip():
+def _json_body(response: nlc.RawResponse) -> dict[str, Any]:
+    """The JSON object of a successful response; ``{}`` for an empty body."""
+    if response.payload is None:
         return {}
-    try:
-        body = response.json()
-    except ValueError as exc:
-        raise NetLicensingError(502, "NetLicensing API returned a non-JSON response") from exc
-    if not isinstance(body, dict):
+    if not isinstance(response.payload, dict):
         raise NetLicensingError(502, "NetLicensing API returned an unexpected response")
-    return body
+    return response.payload
 
 
 # ── Client-side filtering ────────────────────────────────────────────────────
@@ -413,11 +419,10 @@ def _apply_client_filter(body: dict[str, Any], filter_str: str) -> dict[str, Any
 
 
 async def nl_get(path: str, params: dict[str, str] | None = None) -> dict[str, Any]:
-    url = f"{BASE_URL}{_validated_path(path)}"
+    safe_path = _validated_path(path)
     logger.debug("GET %s%s params_present=%s", BASE_URL, _log_path(path), bool(params))
-    r = await _send("get", url, headers=_headers(), params=params or {})
+    r = await _send("GET", safe_path, params=params or None)
     logger.debug("Response %s", r.status_code)
-    _raise_on_error(r)
     body = _json_body(r)
     if params and params.get("filter"):
         body = _apply_client_filter(body, params["filter"])
@@ -433,40 +438,27 @@ def _validate_form(data: dict[str, str] | None) -> None:
 
 
 async def nl_post(path: str, data: dict[str, str] | None = None) -> dict[str, Any]:
-    url = f"{BASE_URL}{_validated_path(path)}"
+    safe_path = _validated_path(path)
     _validate_form(data)
     logger.debug("POST %s%s data_present=%s", BASE_URL, _log_path(path), bool(data))
-    r = await _send(
-        "post",
-        url,
-        headers=_headers({"Content-Type": "application/x-www-form-urlencoded"}),
-        data=data or {},
-    )
+    r = await _send("POST", safe_path, data=data or {})
     logger.debug("Response %s", r.status_code)
-    _raise_on_error(r)
     return _json_body(r)
 
 
 async def nl_put(path: str, data: dict[str, str]) -> dict[str, Any]:
-    url = f"{BASE_URL}{_validated_path(path)}"
+    safe_path = _validated_path(path)
     _validate_form(data)
     logger.debug("PUT %s%s data_present=%s", BASE_URL, _log_path(path), bool(data))
-    r = await _send(
-        "put",
-        url,
-        headers=_headers({"Content-Type": "application/x-www-form-urlencoded"}),
-        data=data,
-    )
+    r = await _send("PUT", safe_path, data=data)
     logger.debug("Response %s", r.status_code)
-    _raise_on_error(r)
     return _json_body(r)
 
 
 async def nl_delete(path: str, params: dict[str, str] | None = None) -> int:
     """Delete a resource. Returns HTTP status code (200 or 204)."""
-    url = f"{BASE_URL}{_validated_path(path)}"
+    safe_path = _validated_path(path)
     logger.debug("DELETE %s%s params_present=%s", BASE_URL, _log_path(path), bool(params))
-    r = await _send("delete", url, headers=_headers(), params=params or {})
+    r = await _send("DELETE", safe_path, params=params or None)
     logger.debug("Response %s", r.status_code)
-    _raise_on_error(r)
     return r.status_code
