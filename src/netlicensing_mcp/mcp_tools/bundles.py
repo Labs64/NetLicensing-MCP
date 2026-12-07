@@ -195,7 +195,7 @@ async def netlicensing_delete_bundle(
 
     Args:
         bundle_number: Bundle to delete
-        force_cascade: Force deletion even if dependencies exist
+        force_cascade: Accepted for compatibility; NetLicensing ignores it for bundles, which are deleted with or without it
         confirm_token: Confirmation token from a previous preview call (not proof of human approval: show the preview to the user and wait for their go-ahead)
     """
     try:

@@ -1102,7 +1102,7 @@ async def test_create_license_all_fields(license_response):
         assert call_data["timeVolume"] == "30"
         assert call_data["timeVolumePeriod"] == "DAY"
         assert call_data["quantity"] == "100"
-        assert call_data["parentfeature"] == "F01"
+        assert call_data["parentFeature"] == "F01"
         assert call_data["hidden"] == "true"
 
 
@@ -1149,7 +1149,7 @@ async def test_update_license_all_fields(license_response):
         assert call_data["timeVolumePeriod"] == "MONTH"
         assert call_data["quantity"] == "200"
         assert call_data["usedQuantity"] == "50"
-        assert call_data["parentfeature"] == "F02"
+        assert call_data["parentFeature"] == "F02"
         assert call_data["hidden"] == "false"
 
 
